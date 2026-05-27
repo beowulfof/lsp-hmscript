@@ -17,7 +17,7 @@ auf der man nichts installieren will.
 - **Sprache:** Python ≥ 3.10
 - **Abhängigkeiten:** keine (nur Standardbibliothek)
 - **Protokoll:** LSP über JSON-RPC 2.0 auf stdin/stdout, Content-Length-Header
-- **Umfang:** eine einzige Datei `hmscript_lsp.py` (~600 Zeilen)
+- **Umfang:** eine einzige Datei `hmscript_lsp.py` (~1120 Zeilen)
 
 ## HMScript — die wichtigsten Fakten
 
@@ -31,12 +31,13 @@ der CCU. Was der LSP wissen muss:
 - **Statements** terminieren mit `;`
 - **Blöcke:** `{ ... }`
 - **Kontrollfluss:** `if (..) { } else { }`, `while (..) { }`,
-  `foreach(name; collection) { }`.
+  `foreach(name; collection) { }`, `for` (grundlegende Schleife),
+  `try { } catch { } endtry`.
   Bei `foreach` wird die Schleifenvariable implizit als `string`
   deklariert — das berücksichtigt der Analyzer.
 - **Globale Objekte:**
-  - `dom` — Domain Object Manager (`dom.GetObject(...)`)
-  - `system` — System-Funktionen (`system.SetVar(...)`, `system.Date(...)` …)
+  - `dom` — Domain Object Manager (`dom.GetObject(...)`, `dom.GetVariable(...)`, …)
+  - `system` — System-Funktionen (`system.SetVar(...)`, `system.Date(...)`, `system.Log(...)`, …)
 - **ID-Konstanten:** `ID_CHANNELS`, `ID_DATAPOINTS`, `ID_PROGRAMS`,
   `ID_DEVICES`, `ID_SYSTEM_VARIABLES`, `ID_USERS`, `ID_ROOMS`, `ID_FUNCTIONS`
 - **Spezielle CCU-Variablen:** `$src$`, `$this$` … Identifier dürfen `$`
@@ -55,7 +56,7 @@ Vier klar abgegrenzte Schichten, von unten nach oben:
 | Analyzer       |  analyze(tokens) -> Analysis(...)
 | Tokenizer      |  tokenize(text)  -> list[Token]
 +----------------+
-| Sprachdaten    |  KEYWORDS, BUILTINS, DOM_METHODS, … SIGNATURES
+| Sprachdaten    |  KEYWORDS, BUILTINS, DOM_METHODS, SYSTEM_METHODS, OBJECT_METHODS, ID_CONSTANTS, CCU_SPECIAL_VARS, SIGNATURES
 +----------------+
 ```
 
@@ -101,6 +102,25 @@ Notifications (ohne `id`) bekommen den Handler mit `(params)`,
 Requests mit `(msg_id, params)`. Das ist im Dispatcher
 unterschieden.
 
+**Implementierte Handler:**
+
+| Methode | Beschreibung |
+|---------|-------------|
+| `initialize` / `shutdown` | Lifecycle |
+| `textDocument/didOpen/Change/Close` | Dokument-Synchronisation |
+| `textDocument/completion` | Code-Vervollständigung (inkl. `.`-Dispatch) |
+| `textDocument/hover` | Doku-Popup |
+| `textDocument/definition` | Go-to-Definition |
+| `textDocument/references` | Find References |
+| `textDocument/prepareRename` / `rename` | Umbenennung mit Validierung |
+| `textDocument/documentSymbol` | Outline |
+| `textDocument/workspaceSymbol` | Dokument-übergreifende Symbol-Suche |
+| `textDocument/foldingRange` | Block-Faltung |
+| `textDocument/signatureHelp` | Parameter-Hinweise |
+| `textDocument/formatting` | Auto-Einrückung |
+| `textDocument/codeAction` | Quick-Fixes für Diagnostics |
+| `textDocument/documentHighlight` | Alle Vorkommen hervorheben |
+
 ## Erweitern
 
 ### Neue HMScript-Funktion / Methode hinzufügen
@@ -140,8 +160,6 @@ In `LSPServer.publish_diagnostics` einfügen. Eintragsformat:
 | Feature           | Begründung                                                     |
 |-------------------|---------------------------------------------------------------|
 | Semantic Tokens   | Komplexes Encoding, geringer Mehrwert ggü. Editor-Highlighting |
-| Workspace Symbols | HMScript-Skripte sind in der Regel Einzeldateien              |
-| Code Actions      | Keine sinnvollen Quick-Fixes für die Sprache identifiziert    |
 | Inlay Hints       | Würde echte Typinferenz für `var` erfordern                   |
 | Undefined-Var-Check | Zu viele False Positives (Methoden, Properties, CCU-Globals) |
 
@@ -168,12 +186,18 @@ In `LSPServer.publish_diagnostics` einfügen. Eintragsformat:
 hmscript-lsp/
 ├── hmscript_lsp.py     # Der Server
 ├── Manual.md           # Nutzer-Doku
-└── CONTEXT.md          # Dieses Dokument
+├── README.md           # Kurzbeschreibung mit Links
+├── CONTEXT.md          # Dieses Dokument
+└── .gitignore          # Git-Ignorier-Regeln
 ```
 
 ## Versionierung
 
 - **0.1.0** — Erste Version: Completion, Hover, einfache Diagnostics
-- **0.2.0** — Aktueller Stand: Tokenizer + Analyzer, Definition,
-  References, Rename, Document Symbols, Folding, Signature Help,
-  Formatting, erweiterte Vocabular & Diagnostics
+- **0.2.0** — Tokenizer + Analyzer, Definition, References, Rename,
+  Document Symbols, Folding, Signature Help, Formatting, erweiterte
+  Vocabular & Diagnostics
+- **0.3.0** — Aktueller Stand: Code Actions, Workspace Symbols,
+  Document Highlight, CCU-Spezialvariablen ($src$, $this$, …),
+  erweiterte Sprachdaten (30+ Builtins, 40+ Object-Methoden),
+  zusätzliche Diagnostics (fehlende Semikolons, ungenutzte Variablen)
